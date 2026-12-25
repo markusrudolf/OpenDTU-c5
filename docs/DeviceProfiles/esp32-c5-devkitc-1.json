@@ -1,0 +1,28 @@
+[
+    {
+        "name": "ESP32-C5-DevKitC-1 with NRF24",
+        "links": [
+            {"name": "Board user guide", "url": "https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32c5/esp32-c5-devkitc-1/user_guide.html"}
+        ],
+        "nrf24": {
+            "miso": 9,
+            "mosi": 8,
+            "clk": 10,
+            "irq": 5,
+            "en": 4,
+            "cs": 6
+        },
+        "cmt": {
+            "clk": -1,
+            "cs": -1,
+            "fcs": -1,
+            "sdio": -1,
+            "gpio2": -1,
+            "gpio3": -1
+        },
+        "led": {
+            "led0": -1,
+            "led1": -1
+        }
+    }
+]
