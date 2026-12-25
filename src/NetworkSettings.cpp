@@ -12,8 +12,33 @@
 #include <ESPmDNS.h>
 #include <ETH.h>
 
+#include <esp_wifi.h>
+#include <soc/soc_caps.h>
+
 #undef TAG
 static const char* TAG = "network";
+
+#if SOC_WIFI_SUPPORT_5G
+// On dual band chips: how much weaker (in dB) a 5 GHz access point may be than
+// a 2.4 GHz one with the same SSID and still be chosen. A value this large
+// means 5 GHz is used whenever it is in range; 2.4 GHz is only the fallback.
+#ifndef WIFI_5G_RSSI_ADJUSTMENT
+#define WIFI_5G_RSSI_ADJUSTMENT 100
+#endif
+
+static void preferWifi5GHz()
+{
+    wifi_config_t conf;
+    esp_err_t err = esp_wifi_get_config(WIFI_IF_STA, &conf);
+    if (err == ESP_OK && conf.sta.threshold.rssi_5g_adjustment != WIFI_5G_RSSI_ADJUSTMENT) {
+        conf.sta.threshold.rssi_5g_adjustment = WIFI_5G_RSSI_ADJUSTMENT;
+        err = esp_wifi_set_config(WIFI_IF_STA, &conf);
+    }
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Setting 5 GHz preference failed: %s", esp_err_to_name(err));
+    }
+}
+#endif
 
 NetworkSettingsClass::NetworkSettingsClass()
     : _loopTask(TASK_IMMEDIATE, TASK_FOREVER, std::bind(&NetworkSettingsClass::loop, this))
@@ -107,8 +132,16 @@ void NetworkSettingsClass::NetworkEvent(const WiFiEvent_t event, WiFiEventInfo_t
         if (_networkMode == network_mode::WiFi) {
             ESP_LOGI(TAG, "Try reconnecting");
             _lastReconnectAttempt = millis();
+#if ESP_ARDUINO_VERSION_MAJOR < 3
             WiFi.disconnect(true, false);
             WiFi.begin();
+#endif
+            // With Arduino core 3.x the core reconnects on its own. Taking the
+            // STA interface down from inside this callback must not be done
+            // there: it unregisters an event handler while the event task
+            // holds its (non recursive) mutex, which blocks that task forever
+            // and leaves the device offline. If the core gives up, the
+            // reconnect watchdog in loop() resets the WiFi hardware.
             raiseEvent(network_event::NETWORK_DISCONNECTED);
         }
         break;
@@ -327,6 +360,19 @@ void NetworkSettingsClass::applyConfig()
         newCredentials ? "new" : "existing");
 
     bool success = false;
+#if SOC_WIFI_SUPPORT_5G
+    // Store the credentials without connecting yet, so that the band
+    // preference is in place before the connection attempt starts.
+    if (newCredentials) {
+        success = WiFi.STA.begin() && WiFi.STA.connect(config.Ssid, config.Password, 0, nullptr, false);
+    } else {
+        success = WiFi.STA.begin();
+    }
+    if (success) {
+        preferWifi5GHz();
+        success = WiFi.STA.connect();
+    }
+#else
     if (newCredentials) {
         success = WiFi.begin(
             config.Ssid,
@@ -334,6 +380,7 @@ void NetworkSettingsClass::applyConfig()
     } else {
         success = WiFi.begin() != WL_CONNECT_FAILED;
     }
+#endif
 
     ESP_LOG_LEVEL_LOCAL((success ? ESP_LOG_INFO : ESP_LOG_ERROR), TAG, "Configuring WiFi %s", success ? "done" : "failed");
 

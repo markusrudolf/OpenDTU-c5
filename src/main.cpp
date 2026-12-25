@@ -93,7 +93,10 @@ void setup()
     // Initialize Network
     ESP_LOGI(TAG, "Initializing Network...");
     NetworkSettings.init(scheduler);
-    NetworkSettings.applyConfig();
+    // The configuration is applied by the first run of NetworkSettings.loop().
+    // Applying it here as well starts a connection attempt that is still in
+    // progress when the loop applies it again, and the WiFi driver then
+    // rejects the second attempt ("sta is connecting, cannot set config").
 
     // Initialize NTP
     ESP_LOGI(TAG, "Initializing NTP...");
