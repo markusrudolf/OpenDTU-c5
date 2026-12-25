@@ -4,6 +4,7 @@
 .vscode/launch.json
 .vscode/ipch
 .vscode/settings.json
+.vscode/
 platformio-device-monitor*.log
 logs/device-monitor*.log
 platformio_override.ini
