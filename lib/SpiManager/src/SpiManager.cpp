@@ -26,7 +26,7 @@ std::optional<uint8_t> SpiManager::to_arduino(spi_host_device_t host_device)
         return FSPI;
     case SPI3_HOST:
         return HSPI;
-#elif CONFIG_IDF_TARGET_ESP32C3
+#elif CONFIG_IDF_TARGET_ESP32C3 || CONFIG_IDF_TARGET_ESP32C5
     case SPI2_HOST:
         return FSPI;
 #endif
